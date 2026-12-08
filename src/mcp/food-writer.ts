@@ -99,7 +99,7 @@ export async function setFoodItem(db: Firestore, input: SetFoodItem): Promise<Fo
   const { foodId: id, itemId } = setFoodItemSchema.parse(input);
   const ref = doc(db, FOODS_COLLECTION, id);
   if (itemId !== undefined) {
-    // Foods linked before claims existed hold no claim: this read finds them, but is not atomic.
+    // Covers Foods that hold no claim; this read is not atomic.
     const linked = await getDocs(query(collection(db, FOODS_COLLECTION), where("itemId", "==", itemId)));
     const other = linked.docs.find((d) => d.id !== id && isLive(d.data()));
     if (other !== undefined) {

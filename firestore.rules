@@ -1056,7 +1056,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/itemFoods/$(data.itemId)).data.foodId == foodId);
     }
 
-    /** A Food already live and linked to the same Item is left alone, so Foods linked before claims existed stay editable. */
+    /** A live Food that keeps its `itemId` is not re-checked against the claim. */
     function foodKeepsItsLink(oldData, newData) {
       return !isDeleted(oldData) && oldData.get('itemId', null) == newData.get('itemId', null);
     }

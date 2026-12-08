@@ -140,6 +140,9 @@ and `mlPerServing`, the volume in ml of one serving when it is a drink (positive
 one). Soft-deletable and never
 hard-deleted.
 
+**Item claim**:
+The document `itemFoods/{itemId}`, holding only the `foodId` of the one live Food (its holder) linked to that Item. It is written in the same batch as the link, which is what makes "at most one live Food per Item" atomic. Any Member may create it for a Food that links to the Item, and take it over or release it once its holder no longer links (soft-deleted, or relinked elsewhere). Released claims are hard-deleted: bookkeeping, not data.
+
 **Targets**:
 A Member's daily nutrition goals: optional `kcal`, `proteinG`, `carbsG` and `fatG`, and a daily
 hydration Target `hydrationMl` in ml (the developer's: 2,500), each a positive number, in one doc per Member (`nutritionTargets/{uid}`). What a day's intake is measured
