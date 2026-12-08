@@ -1009,6 +1009,45 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    /** Whether the Food at `path` is live and linked to `itemId`, before the write. */
+    function foodLinksTo(path, itemId) {
+      return exists(path) && !isDeleted(get(path).data) && get(path).data.get('itemId', null) == itemId;
+    }
+
+    /** Whether the Food at `path` is live and linked to `itemId`, once the whole batch commits. */
+    function foodLinksToAfter(path, itemId) {
+      return existsAfter(path) && !isDeleted(getAfter(path).data) && getAfter(path).data.get('itemId', null) == itemId;
+    }
+
+    function foodPath(id) {
+      return /databases/$(database)/documents/foods/$(id);
+    }
+
+    /** An Item's claim: only the `foodId` of the one Food holding it. */
+    function isValidItemFood(data) {
+      return data.keys().hasOnly(['foodId']) && isNonEmptyString(data.foodId);
+    }
+
+    /**
+     * `itemFoods/{itemId}` is the claim that makes "at most one live Food per Item" atomic: a Food is
+     * linked to an Item only in a batch that also writes the claim naming it, and a claim is created
+     * or taken over only for a Food that links to that Item once the batch commits. A claim whose
+     * Food no longer links (soft-deleted, or relinked elsewhere) may be taken over or released. Claims
+     * are bookkeeping, not data, so they are hard-deleted when released.
+     */
+    match /itemFoods/{itemId} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && isValidItemFood(request.resource.data)
+        && foodLinksToAfter(foodPath(request.resource.data.foodId), itemId);
+      allow update: if isMember()
+        && isValidItemFood(request.resource.data)
+        && foodLinksToAfter(foodPath(request.resource.data.foodId), itemId)
+        && (resource.data.foodId == request.resource.data.foodId
+          || !foodLinksTo(foodPath(resource.data.foodId), itemId));
+      allow delete: if isMember() && !foodLinksToAfter(foodPath(resource.data.foodId), itemId);
+    }
+
     match /foods/{foodId} {
       allow read: if isMember();
       allow create: if isMember()
