@@ -1048,14 +1048,30 @@ service cloud.firestore {
       allow delete: if isMember() && !foodLinksToAfter(foodPath(resource.data.foodId), itemId);
     }
 
+    /** A live Food with an `itemId` holds that Item's claim once the batch commits. */
+    function foodHoldsItsItem(foodId, data) {
+      return !('itemId' in data)
+        || isDeleted(data)
+        || (existsAfter(/databases/$(database)/documents/itemFoods/$(data.itemId))
+          && getAfter(/databases/$(database)/documents/itemFoods/$(data.itemId)).data.foodId == foodId);
+    }
+
+    /** A Food already live and linked to the same Item is left alone, so Foods linked before claims existed stay editable. */
+    function foodKeepsItsLink(oldData, newData) {
+      return !isDeleted(oldData) && oldData.get('itemId', null) == newData.get('itemId', null);
+    }
+
     match /foods/{foodId} {
       allow read: if isMember();
       allow create: if isMember()
         && isValidFood(request.resource.data)
-        && isCreatedLive(request.resource.data);
+        && isCreatedLive(request.resource.data)
+        && foodHoldsItsItem(foodId, request.resource.data);
       allow update: if isMember()
         && isValidFood(request.resource.data)
-        && deletedAtUpdateValid(resource.data, request.resource.data);
+        && deletedAtUpdateValid(resource.data, request.resource.data)
+        && (foodKeepsItsLink(resource.data, request.resource.data)
+          || foodHoldsItsItem(foodId, request.resource.data));
       allow delete: if false;
     }
 
